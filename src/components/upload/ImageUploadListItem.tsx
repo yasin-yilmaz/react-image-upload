@@ -1,11 +1,9 @@
-"use client";
-
 import { useState } from "react";
 
 import { MdClose, MdCloudUpload, MdPause, MdPlayArrow } from "react-icons/md";
 
+import type { UploadItem } from "../../hooks/useImageUpload";
 import { FullscreenImagePreview } from "./ImageFullPreview";
-import type { UploadItem } from "./useImageUpload";
 
 type Props = {
   item: UploadItem;

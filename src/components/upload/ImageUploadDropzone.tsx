@@ -1,7 +1,6 @@
-// src/components/upload/ImageUploadDropzone.tsx
-"use client";
-
 import { useRef, useState } from "react";
+
+import { AiFillFileImage } from "react-icons/ai";
 
 import { cn } from "@/lib/utils";
 
@@ -48,26 +47,22 @@ export const ImageUploadDropzone = ({ onFiles }: Props) => {
       onDragLeave={() => setIsDragging(false)}
       onDrop={handleDrop}
     >
-      <p className="absolute -top-2 left-4 inline-block bg-white px-2 text-[10.5px]">
-        Resim Yükle
-      </p>
-
       <div className="flex flex-col items-center justify-center space-y-5 text-center">
-        <Image src="/icon-jpg.png" height={60} width={50} alt="jpg icon" />
+        <AiFillFileImage size={50} className="text-green-500" />
 
         <div className="space-y-1">
           <p className="text-sm font-medium text-slate-700">
             Drop your image here, or{" "}
             <button
               type="button"
-              className="text-[#1A73E8]"
+              className="text-blue-400"
               onClick={handleSelectClick}
             >
               browse
             </button>
           </p>
 
-          <p className="text-[10.5px] text-[#686E75]">
+          <p className="text-sm text-gray-400">
             Supports: PNG, JPG, JPEG, WEBP
           </p>
         </div>

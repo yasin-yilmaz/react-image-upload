@@ -1,8 +1,6 @@
-"use client";
-
+import { useImageUpload } from "../../hooks/useImageUpload";
 import { ImageUploadDropzone } from "./ImageUploadDropzone";
 import { ImageUploadList } from "./ImageUploadList";
-import { useImageUpload } from "./useImageUpload";
 
 export const ImageUpload = () => {
   const { items, addFiles, pause, resume, remove } = useImageUpload(

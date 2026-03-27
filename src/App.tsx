@@ -1,7 +1,9 @@
+import { ImageUpload } from "./components/upload/ImageUpload";
+
 function App() {
   return (
-    <div>
-      <h1 className="text-center text-3xl font-bold underline">Hello world!</h1>
+    <div className="mx-auto my-6 w-full max-w-4xl px-4 sm:my-8 sm:px-6 lg:px-8">
+      <ImageUpload />
     </div>
   );
 }

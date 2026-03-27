@@ -1,6 +1,3 @@
-// src/components/upload/useImageUpload.ts
-"use client";
-
 import { useReducer, useRef } from "react";
 
 import axios, { AxiosError, type AxiosProgressEvent } from "axios";
@@ -126,7 +123,6 @@ export const useImageUpload = (
       },
     });
 
-    // ✅ Son başarılı chunk’ın response’unu burada tutacağız
     let lastResponseData: unknown;
 
     try {
@@ -160,7 +156,6 @@ export const useImageUpload = (
           },
         });
 
-        // 🔍 Her chunk’ın response’unu sonData olarak saklayalım
         lastResponseData = res.data;
 
         currentChunk++;
@@ -172,7 +167,6 @@ export const useImageUpload = (
         });
       }
 
-      // ✅ Tamamlandığında *son başarılı response*’u logla
       console.log(
         `[UPLOAD] ✅ Upload completed for "${item.name}". Last server response:`,
         lastResponseData,
@@ -203,7 +197,6 @@ export const useImageUpload = (
             message = err.message;
           }
 
-          // ❌ Axios error ise response’u da logla
           console.error(
             `[UPLOAD] ❌ Upload failed for "${item.name}". Axios error:`,
             {
@@ -214,7 +207,6 @@ export const useImageUpload = (
             },
           );
         } else {
-          // ❌ Axios dışı error
           console.error(
             `[UPLOAD] ❌ Upload failed for "${item.name}". Unknown error:`,
             err,

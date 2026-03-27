@@ -1,8 +1,13 @@
 "use client";
 
-import Image from "next/image";
+import { useRef, type RefObject } from "react";
 
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { IoClose } from "react-icons/io5";
+import {
+  useEventListener,
+  useOnClickOutside,
+  useScrollLock,
+} from "usehooks-ts";
 
 type Props = {
   open: boolean;
@@ -12,29 +17,49 @@ type Props = {
 };
 
 export const FullscreenImagePreview = ({ open, src, alt, onClose }: Props) => {
-  if (!src) return null;
-
+  const contentRef = useRef<HTMLDivElement>(null);
   const title = alt || "Resim önizleme";
 
+  useScrollLock({ autoLock: open });
+
+  useEventListener("keydown", (event) => {
+    if (!open) return;
+    if (event.key === "Escape") onClose();
+  });
+
+  useOnClickOutside(contentRef as RefObject<HTMLElement>, () => {
+    if (!open) return;
+    onClose();
+  });
+
+  if (!open || !src) return null;
+
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(isOpen) => {
-        if (!isOpen) onClose();
-      }}
-    >
-      <DialogContent className="mb-8 flex h-[calc(100vh-2rem)] min-w-[calc(60vw-2rem)] flex-col gap-0 border-none bg-white p-0 text-black shadow-none">
-        <DialogTitle className="sr-only text-white">{title}</DialogTitle>
-        <div className="flex flex-1 items-center justify-center px-4 pb-4">
-          <Image
+    <div className="fixed inset-0 z-50 bg-black/80 p-4">
+      <div className="flex h-full w-full items-center justify-center">
+        <div
+          ref={contentRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+          className="relative flex max-h-full max-w-full items-center justify-center"
+        >
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Kapat"
+            className="absolute top-2 right-2 z-10 rounded-md bg-black/60 p-2 text-white transition hover:bg-black"
+          >
+            <IoClose size={20} />
+          </button>
+
+          <img
             src={src}
             alt={title}
-            width={2000}
-            height={2000}
-            className="max-h-[90vh] max-w-[90vw] rounded-lg object-cover"
+            className="block h-auto max-h-[calc(100dvh-2rem)] w-auto max-w-[calc(100vw-2rem)] rounded-lg object-contain"
           />
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </div>
   );
 };
