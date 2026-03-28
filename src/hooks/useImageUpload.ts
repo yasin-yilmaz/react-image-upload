@@ -1,73 +1,19 @@
-import { useReducer, useRef } from "react";
+import { useEffect, useReducer, useRef } from "react";
 
-import axios, { AxiosError, type AxiosProgressEvent } from "axios";
+import axios from "axios";
 
-export type UploadStatus = "idle" | "uploading" | "paused" | "done" | "error";
+import {
+  getUploadErrorMessage,
+  logUploadError,
+} from "@/lib/upload/getUploadErrorMessage";
+import { uploadChunk } from "@/lib/upload/uploadChunk";
+import { getFileError } from "@/lib/upload/validation";
 
-export type UploadItem = {
-  id: string;
-  file: File;
-  name: string;
-  size: number;
-  uploadedBytes: number;
-  progress: number;
-  status: UploadStatus;
-  previewUrl: string;
-  currentChunk: number;
-  totalChunks: number;
-  controller?: AbortController;
-  errorMessage?: string;
-};
+import { ImageUploadReducer } from "./imageUploadReducer";
 
-type State = {
-  items: UploadItem[];
-  activeCount: number;
-};
+import type { UploadConfig, UploadItem } from "@/types/Upload.types";
 
-type Action =
-  | { type: "ADD_ITEMS"; items: UploadItem[] }
-  | { type: "UPDATE_ITEM"; id: string; data: Partial<UploadItem> }
-  | { type: "REMOVE_ITEM"; id: string }
-  | { type: "INCREMENT_ACTIVE_COUNT" }
-  | { type: "DECREMENT_ACTIVE_COUNT" };
-
-const reducer = (state: State, action: Action): State => {
-  switch (action.type) {
-    case "ADD_ITEMS":
-      return { ...state, items: [...state.items, ...action.items] };
-
-    case "UPDATE_ITEM":
-      return {
-        ...state,
-        items: state.items.map((i) =>
-          i.id === action.id ? { ...i, ...action.data } : i,
-        ),
-      };
-
-    case "REMOVE_ITEM":
-      return {
-        ...state,
-        items: state.items.filter((i) => i.id !== action.id),
-      };
-
-    case "INCREMENT_ACTIVE_COUNT":
-      return { ...state, activeCount: state.activeCount + 1 };
-
-    case "DECREMENT_ACTIVE_COUNT":
-      return { ...state, activeCount: Math.max(0, state.activeCount - 1) };
-
-    default:
-      return state;
-  }
-};
-
-export type UploadConfig = {
-  chunkSize?: number;
-  concurrency?: number;
-  chunkTimeout?: number;
-};
-
-const DEFAULT_CONFIG = {
+const DEFAULT_CONFIG: Required<UploadConfig> = {
   chunkSize: 256 * 1024,
   concurrency: 3,
   chunkTimeout: 20_000,
@@ -83,28 +29,43 @@ export const useImageUpload = (
   };
 
   const DISPLAY_MAX_PROGRESS = 99;
+  const activeCountRef = useRef(0);
 
-  const [state, dispatch] = useReducer(reducer, {
+  const [state, dispatch] = useReducer(ImageUploadReducer, {
     items: [],
     activeCount: 0,
   });
 
   const queueRef = useRef<UploadItem[]>([]);
-  const uploadingRef = useRef(false);
+  const isProcessingQueueRef = useRef(false);
+  const previewUrlsRef = useRef<Set<string>>(new Set());
 
-  const processQueue = async () => {
-    if (uploadingRef.current) return;
-    uploadingRef.current = true;
+  const isQueued = (id: string) => {
+    return queueRef.current.some((item) => item.id === id);
+  };
 
-    while (queueRef.current.length > 0 && state.activeCount < concurrency) {
+  const removeFromQueue = (id: string) => {
+    queueRef.current = queueRef.current.filter((item) => item.id !== id);
+  };
+
+  const processQueue = () => {
+    if (isProcessingQueueRef.current) return;
+    isProcessingQueueRef.current = true;
+
+    while (
+      queueRef.current.length > 0 &&
+      activeCountRef.current < concurrency
+    ) {
       const item = queueRef.current.shift();
       if (!item) break;
 
+      activeCountRef.current += 1;
       dispatch({ type: "INCREMENT_ACTIVE_COUNT" });
-      await uploadItem(item);
+
+      void uploadItem(item);
     }
 
-    uploadingRef.current = false;
+    isProcessingQueueRef.current = false;
   };
 
   const uploadItem = async (item: UploadItem) => {
@@ -127,38 +88,33 @@ export const useImageUpload = (
 
     try {
       while (currentChunk < totalChunks) {
-        const start = currentChunk * chunkSize;
-        const end = Math.min(start + chunkSize, item.size);
-        const blob = item.file.slice(start, end);
-
-        const formData = new FormData();
-        formData.append("chunk", blob);
-        formData.append("filename", item.name);
-        formData.append("chunkIndex", String(currentChunk));
-        formData.append("totalChunks", String(totalChunks));
-
-        const res = await axios.post(uploadUrl, formData, {
-          signal: controller.signal,
+        lastResponseData = await uploadChunk({
+          uploadUrl,
+          file: item.file,
+          fileName: item.name,
+          fileSize: item.size,
+          chunkIndex: currentChunk,
+          totalChunks,
+          chunkSize,
           timeout: chunkTimeout,
-          onUploadProgress: (ev: AxiosProgressEvent) => {
-            const uploaded = start + (ev.loaded || 0);
-            const rawProgress = Math.round((uploaded / item.size) * 100);
+          signal: controller.signal,
+          onProgress: (uploadedBytes) => {
+            const rawProgress =
+              item.size > 0 ? Math.round((uploadedBytes / item.size) * 100) : 0;
             const progress = Math.min(rawProgress, DISPLAY_MAX_PROGRESS);
 
             dispatch({
               type: "UPDATE_ITEM",
               id: item.id,
               data: {
-                uploadedBytes: uploaded,
+                uploadedBytes,
                 progress,
               },
             });
           },
         });
 
-        lastResponseData = res.data;
-
-        currentChunk++;
+        currentChunk += 1;
 
         dispatch({
           type: "UPDATE_ITEM",
@@ -177,105 +133,130 @@ export const useImageUpload = (
         id: item.id,
         data: { status: "done", progress: 100 },
       });
-    } catch (err: unknown) {
-      if (axios.isCancel(err)) {
+    } catch (error: unknown) {
+      if (axios.isCancel(error)) {
         dispatch({
           type: "UPDATE_ITEM",
           id: item.id,
           data: { status: "paused" },
         });
       } else {
-        let message = "Ağ hatası oluştu. Lütfen tekrar deneyin.";
-
-        if (err instanceof AxiosError) {
-          if (err.code === "ECONNABORTED") {
-            message =
-              "İstek zaman aşımına uğradı. İnternet bağlantınızı kontrol edin.";
-          } else if (err.response) {
-            message = `Sunucu hatası (${err.response.status}). Lütfen tekrar deneyin.`;
-          } else if (err.message) {
-            message = err.message;
-          }
-
-          console.error(
-            `[UPLOAD] ❌ Upload failed for "${item.name}". Axios error:`,
-            {
-              code: err.code,
-              status: err.response?.status,
-              data: err.response?.data,
-              message: err.message,
-            },
-          );
-        } else {
-          console.error(
-            `[UPLOAD] ❌ Upload failed for "${item.name}". Unknown error:`,
-            err,
-          );
-        }
+        logUploadError(item.name, error);
 
         dispatch({
           type: "UPDATE_ITEM",
           id: item.id,
           data: {
             status: "error",
-            errorMessage: message,
+            errorMessage: getUploadErrorMessage(error),
           },
         });
       }
     } finally {
+      activeCountRef.current = Math.max(0, activeCountRef.current - 1);
       dispatch({ type: "DECREMENT_ACTIVE_COUNT" });
-      processQueue();
+      void processQueue();
     }
   };
 
   const addFiles = (files: FileList) => {
-    const newItems: UploadItem[] = Array.from(files).map((file) => {
-      const totalChunks = Math.ceil(file.size / chunkSize);
+    const existing = new Set(
+      state.items.map((i) => `${i.name}_${i.size}_${i.file.lastModified}`),
+    );
+    const newItems: UploadItem[] = Array.from(files)
+      .filter(
+        (file) =>
+          !existing.has(`${file.name}_${file.size}_${file.lastModified}`),
+      )
+      .map((file) => {
+        const errorMessage = getFileError(file);
+        const totalChunks = Math.ceil(file.size / chunkSize);
 
-      return {
-        id: crypto.randomUUID(),
-        file,
-        name: file.name,
-        size: file.size,
-        uploadedBytes: 0,
-        progress: 0,
-        status: "idle",
-        previewUrl: URL.createObjectURL(file),
-        currentChunk: 0,
-        totalChunks,
-      };
-    });
+        const previewUrl = errorMessage ? undefined : URL.createObjectURL(file);
+
+        if (previewUrl) {
+          previewUrlsRef.current.add(previewUrl);
+        }
+
+        return {
+          id: crypto.randomUUID(),
+          file,
+          name: file.name,
+          size: file.size,
+          uploadedBytes: 0,
+          progress: 0,
+          status: errorMessage ? "error" : "idle",
+          previewUrl,
+          currentChunk: 0,
+          totalChunks,
+          errorMessage,
+        };
+      });
 
     dispatch({ type: "ADD_ITEMS", items: newItems });
-    queueRef.current.push(...newItems);
-    processQueue();
+
+    const validItems = newItems.filter((item) => !item.errorMessage);
+    queueRef.current.push(...validItems);
+
+    void processQueue();
   };
 
   const pause = (id: string) => {
     const item = state.items.find((i) => i.id === id);
-    if (!item?.controller) return;
-    item.controller.abort();
+    if (!item) return;
+
+    removeFromQueue(id);
+    item.controller?.abort();
   };
 
   const resume = (id: string) => {
     const item = state.items.find((i) => i.id === id);
     if (!item) return;
 
+    const canResume =
+      item.status === "paused" ||
+      item.status === "error" ||
+      item.status === "idle";
+
+    if (!canResume) return;
+    if (isQueued(item.id)) return;
+
     queueRef.current.push(item);
-    processQueue();
+    void processQueue();
   };
 
   const remove = (id: string) => {
     const item = state.items.find((i) => i.id === id);
+
+    removeFromQueue(id);
+
     if (item) {
       item.controller?.abort();
-      URL.revokeObjectURL(item.previewUrl);
+
+      if (item.previewUrl) {
+        URL.revokeObjectURL(item.previewUrl);
+
+        previewUrlsRef.current.delete(item.previewUrl);
+      }
     }
+
     dispatch({ type: "REMOVE_ITEM", id });
   };
 
   const isUploading = state.items.some((i) => i.status === "uploading");
   const hasError = state.items.some((i) => i.status === "error");
+
+  useEffect(() => {
+    const urls = previewUrlsRef.current;
+
+    return () => {
+      urls.forEach((previewUrl) => {
+        URL.revokeObjectURL(previewUrl);
+      });
+
+      urls.clear();
+    };
+  }, []);
 
   return {
     items: state.items,

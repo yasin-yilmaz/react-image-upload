@@ -1,5 +1,6 @@
-import type { UploadItem } from "../../hooks/useImageUpload";
 import { ImageUploadListItem } from "./ImageUploadListItem";
+
+import type { UploadItem } from "@/types/Upload.types";
 
 type Props = {
   items: UploadItem[];

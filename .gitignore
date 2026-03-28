@@ -1,4 +1,4 @@
-# Logs
+
 logs
 *.log
 npm-debug.log*
@@ -7,21 +7,47 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
+
+node_modules/
+
+
+dist/
+dist-ssr/
+build/
+exports/
+
+
+.env
+.env.*
+!.env.example
+
+
 *.local
 
-# Editor directories and files
+
+.DS_Store
+Thumbs.db
+
+
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
+.idea/
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
-*.sw?
+*.swp
+*.swo
 
 
-exports
+*.tsbuildinfo
+
+
+.vite/
+
+
+tmp/
+temp/
+
+
+*.cache

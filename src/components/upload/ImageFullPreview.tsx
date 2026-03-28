@@ -11,14 +11,14 @@ import {
 
 type Props = {
   open: boolean;
-  src: string | null;
+  src: string | undefined;
   alt?: string;
   onClose: () => void;
 };
 
 export const FullscreenImagePreview = ({ open, src, alt, onClose }: Props) => {
   const contentRef = useRef<HTMLDivElement>(null);
-  const title = alt || "Resim önizleme";
+  const title = alt || "Image Preview";
 
   useScrollLock({ autoLock: open });
 
@@ -47,7 +47,7 @@ export const FullscreenImagePreview = ({ open, src, alt, onClose }: Props) => {
           <button
             type="button"
             onClick={onClose}
-            aria-label="Kapat"
+            aria-label="Close"
             className="absolute top-2 right-2 z-10 rounded-md bg-black/60 p-2 text-white transition hover:bg-black"
           >
             <IoClose size={20} />

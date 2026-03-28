@@ -2,7 +2,9 @@ import { useRef, useState } from "react";
 
 import { AiFillFileImage } from "react-icons/ai";
 
-import { cn } from "@/lib/utils";
+import { cn, formatExtensions, formatFileSize } from "@/lib/utils";
+
+import { UPLOAD_CONSTRAINTS } from "@/config/upload.config";
 
 type Props = {
   onFiles: (files: FileList) => void;
@@ -52,7 +54,7 @@ export const ImageUploadDropzone = ({ onFiles }: Props) => {
 
         <div className="space-y-1">
           <p className="text-sm font-medium text-slate-700">
-            Drop your image here, or{" "}
+            Drop your image here or{" "}
             <button
               type="button"
               className="text-blue-400"
@@ -63,7 +65,8 @@ export const ImageUploadDropzone = ({ onFiles }: Props) => {
           </p>
 
           <p className="text-sm text-gray-400">
-            Supports: PNG, JPG, JPEG, WEBP
+            Supports: {formatExtensions(UPLOAD_CONSTRAINTS)} • Max{" "}
+            {formatFileSize(UPLOAD_CONSTRAINTS.maxFileSize)}
           </p>
         </div>
       </div>
@@ -72,7 +75,7 @@ export const ImageUploadDropzone = ({ onFiles }: Props) => {
         ref={inputRef}
         type="file"
         multiple
-        accept="image/*"
+        accept={UPLOAD_CONSTRAINTS.accept}
         className="hidden"
         onChange={handleInputChange}
       />

@@ -1,9 +1,14 @@
+"use client";
+
 import { useState } from "react";
 
 import { MdClose, MdCloudUpload, MdPause, MdPlayArrow } from "react-icons/md";
 
-import type { UploadItem } from "../../hooks/useImageUpload";
+import { formatFileSize } from "@/lib/utils";
+
 import { FullscreenImagePreview } from "./ImageFullPreview";
+
+import type { UploadItem } from "@/types/Upload.types";
 
 type Props = {
   item: UploadItem;
@@ -20,8 +25,6 @@ export const ImageUploadListItem = ({
 }: Props) => {
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
-  const isItemUploading = item.status === "uploading";
-
   const displayProgress =
     item.status === "done"
       ? Math.min(item.progress, 100)
@@ -30,21 +33,44 @@ export const ImageUploadListItem = ({
   const handlePauseResume = () => {
     if (item.status === "uploading") {
       onPause(item.id);
-    } else if (item.status === "paused" || item.status === "error") {
+      return;
+    }
+
+    if (
+      item.status === "idle" ||
+      item.status === "paused" ||
+      item.status === "error"
+    ) {
       onResume(item.id);
     }
   };
 
+  const getStatusText = () => {
+    if (item.status === "idle") return "Waiting in queue";
+    if (item.status === "uploading") return "Uploading...";
+    if (item.status === "paused") return "Paused";
+    if (item.status === "done") return "Done";
+    if (item.status === "error" && !item.errorMessage) return "Error";
+
+    return null;
+  };
+
+  const getPauseResumeLabel = () => {
+    if (item.status === "uploading") return "Pause upload";
+    if (item.status === "idle") return "Start upload";
+
+    return "Resume upload";
+  };
+
   return (
     <>
-      <div className="space-y-2.5 rounded-[3px] border border-[#EFEFEF] p-4">
-        {/* Header */}
+      <div className="space-y-2.5 rounded-[3px] border border-[#EFEFEF] bg-white p-4">
         <div className="flex items-center gap-2">
-          {/* thumbnail */}
           <button
             type="button"
             className="flex size-10 items-center justify-center overflow-hidden rounded bg-slate-200 transition hover:opacity-80"
             onClick={() => item.previewUrl && setIsPreviewOpen(true)}
+            aria-label={item.previewUrl ? "Open image preview" : "No preview"}
           >
             {item.previewUrl ? (
               <img
@@ -57,39 +83,37 @@ export const ImageUploadListItem = ({
             )}
           </button>
 
-          {/* dosya adı + boyut */}
-          <div className="flex-1">
-            <div className="text-[13px] font-medium text-[#33475B]">
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[13px] font-medium text-[#33475B]">
               {item.name}
             </div>
             <div className="text-[10.5px] text-[#686E75]">
-              {(item.size / 1024 / 1024).toFixed(1)} MB
+              {formatFileSize(item.size)}
             </div>
           </div>
 
-          {/* pause|play  */}
           {item.status !== "done" && (
             <button
               type="button"
               onClick={handlePauseResume}
-              className="flex h-7 w-7 items-center justify-center rounded hover:bg-slate-200"
+              aria-label={getPauseResumeLabel()}
+              className="flex h-7 w-7 items-center justify-center rounded transition hover:bg-slate-200"
             >
               {item.status === "uploading" ? <MdPause /> : <MdPlayArrow />}
             </button>
           )}
 
-          {/* sil */}
           <button
             type="button"
             onClick={() => onRemove(item.id)}
-            className="flex h-7 w-7 items-center justify-center rounded hover:bg-red-200"
+            aria-label="Remove file"
+            className="flex h-7 w-7 items-center justify-center rounded transition hover:bg-red-200"
           >
             <MdClose />
           </button>
         </div>
 
         <div className="space-y-1">
-          {/* ilerleme + status  */}
           <div className="flex items-center gap-2">
             <div className="relative h-3 flex-1 overflow-hidden rounded-[3px] bg-[#F7F7F8]">
               <div
@@ -97,29 +121,24 @@ export const ImageUploadListItem = ({
                 style={{ width: `${displayProgress}%` }}
               />
             </div>
-            <div className="text-right text-[10.5px] leading-none text-[#686E75]">
+
+            <div className="text-right text-xs leading-none text-[#686E75]">
               %{displayProgress}
             </div>
           </div>
 
-          {/* durum  */}
-          <div className="text-[10px] text-slate-500">
-            {isItemUploading && "Yükleniyor..."}
-            {item.status === "paused" && "Duraklatıldı"}
-            {item.status === "done" && "Tamamlandı"}
-            {item.status === "error" && !item.errorMessage && "Hata oluştu"}
-          </div>
+          <div className="text-xs text-slate-500">{getStatusText()}</div>
 
-          {/* hata + tekrar dene */}
           {item.status === "error" && item.errorMessage && (
-            <div className="flex items-center justify-between text-[11px] text-red-500">
-              <div>{item.errorMessage}</div>
+            <div className="flex items-center justify-between gap-2 text-[11px] text-red-500">
+              <div className="min-w-0 flex-1">{item.errorMessage}</div>
+
               <button
                 type="button"
                 onClick={() => onResume(item.id)}
-                className="ml-2 rounded border border-red-300 px-2 py-0.5 text-[10px] text-red-600 hover:bg-red-50"
+                className="shrink-0 rounded border border-red-300 px-2 py-0.5 text-xs text-red-600 transition hover:bg-red-50"
               >
-                Tekrar dene
+                Try again
               </button>
             </div>
           )}
